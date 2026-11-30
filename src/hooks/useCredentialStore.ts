@@ -14,6 +14,7 @@ export interface CredentialStoreState {
   isUnlocked: boolean;
   credentials: JiraCredential[];
   clockifyApiKey: string | null;
+  tooruApiKey: string | null;
   error: string | null;
 }
 
@@ -27,6 +28,7 @@ export interface CredentialStoreActions {
   updateCredential: (credential: JiraCredential) => Promise<void>;
   deleteCredential: (id: string) => Promise<void>;
   setClockifyApiKey: (key: string) => Promise<void>;
+  setTooruApiKey: (key: string) => Promise<void>;
   changePassword: (oldPassword: string, newPassword: string) => Promise<boolean>;
 }
 
@@ -40,6 +42,7 @@ export function useCredentialStore(): [
     isUnlocked: false,
     credentials: [],
     clockifyApiKey: null,
+    tooruApiKey: null,
     error: null,
   });
 
@@ -57,13 +60,22 @@ export function useCredentialStore(): [
   const saveVault = useCallback(
     async (
       credentials: JiraCredential[],
-      clockifyApiKey: string | undefined,
+      keys: { clockifyApiKey?: string; tooruApiKey?: string },
       password: string
     ) => {
-      const encrypted = await encryptVault({ credentials, clockifyApiKey }, password);
+      const encrypted = await encryptVault({ credentials, ...keys }, password);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(encrypted));
     },
     []
+  );
+
+  // The API keys currently held in state, in the shape saveVault expects.
+  const currentKeys = useCallback(
+    () => ({
+      clockifyApiKey: state.clockifyApiKey ?? undefined,
+      tooruApiKey: state.tooruApiKey ?? undefined,
+    }),
+    [state.clockifyApiKey, state.tooruApiKey]
   );
 
   const initializeStore = useCallback(async (password: string) => {
@@ -77,6 +89,7 @@ export function useCredentialStore(): [
         isUnlocked: true,
         credentials: [],
         clockifyApiKey: null,
+        tooruApiKey: null,
         error: null,
       }));
       return true;
@@ -117,6 +130,7 @@ export function useCredentialStore(): [
         isUnlocked: true,
         credentials,
         clockifyApiKey: vault.clockifyApiKey ?? null,
+        tooruApiKey: vault.tooruApiKey ?? null,
         error: null,
       }));
       return true;
@@ -133,6 +147,7 @@ export function useCredentialStore(): [
       isUnlocked: false,
       credentials: [],
       clockifyApiKey: null,
+      tooruApiKey: null,
       error: null,
     }));
   }, []);
@@ -147,7 +162,7 @@ export function useCredentialStore(): [
       };
 
       const updatedCredentials = [...state.credentials, newCredential];
-      await saveVault(updatedCredentials, state.clockifyApiKey ?? undefined, masterPassword);
+      await saveVault(updatedCredentials, currentKeys(), masterPassword);
 
       setState((prev) => ({
         ...prev,
@@ -156,7 +171,7 @@ export function useCredentialStore(): [
 
       return newCredential;
     },
-    [masterPassword, state.credentials, state.clockifyApiKey, saveVault]
+    [masterPassword, state.credentials, currentKeys, saveVault]
   );
 
   const updateCredential = useCallback(
@@ -166,14 +181,14 @@ export function useCredentialStore(): [
       const updatedCredentials = state.credentials.map((c) =>
         c.id === credential.id ? credential : c
       );
-      await saveVault(updatedCredentials, state.clockifyApiKey ?? undefined, masterPassword);
+      await saveVault(updatedCredentials, currentKeys(), masterPassword);
 
       setState((prev) => ({
         ...prev,
         credentials: updatedCredentials,
       }));
     },
-    [masterPassword, state.credentials, state.clockifyApiKey, saveVault]
+    [masterPassword, state.credentials, currentKeys, saveVault]
   );
 
   const deleteCredential = useCallback(
@@ -181,14 +196,14 @@ export function useCredentialStore(): [
       if (!masterPassword) throw new Error("Store is locked");
 
       const updatedCredentials = state.credentials.filter((c) => c.id !== id);
-      await saveVault(updatedCredentials, state.clockifyApiKey ?? undefined, masterPassword);
+      await saveVault(updatedCredentials, currentKeys(), masterPassword);
 
       setState((prev) => ({
         ...prev,
         credentials: updatedCredentials,
       }));
     },
-    [masterPassword, state.credentials, state.clockifyApiKey, saveVault]
+    [masterPassword, state.credentials, currentKeys, saveVault]
   );
 
   const setClockifyApiKey = useCallback(
@@ -196,14 +211,37 @@ export function useCredentialStore(): [
       if (!masterPassword) throw new Error("Store is locked");
 
       const trimmed = key.trim();
-      await saveVault(state.credentials, trimmed || undefined, masterPassword);
+      await saveVault(
+        state.credentials,
+        { ...currentKeys(), clockifyApiKey: trimmed || undefined },
+        masterPassword
+      );
 
       setState((prev) => ({
         ...prev,
         clockifyApiKey: trimmed || null,
       }));
     },
-    [masterPassword, state.credentials, saveVault]
+    [masterPassword, state.credentials, currentKeys, saveVault]
+  );
+
+  const setTooruApiKey = useCallback(
+    async (key: string) => {
+      if (!masterPassword) throw new Error("Store is locked");
+
+      const trimmed = key.trim();
+      await saveVault(
+        state.credentials,
+        { ...currentKeys(), tooruApiKey: trimmed || undefined },
+        masterPassword
+      );
+
+      setState((prev) => ({
+        ...prev,
+        tooruApiKey: trimmed || null,
+      }));
+    },
+    [masterPassword, state.credentials, currentKeys, saveVault]
   );
 
   const changePassword = useCallback(
@@ -214,7 +252,11 @@ export function useCredentialStore(): [
 
         const encryptedStore: EncryptedCredentialStore = JSON.parse(stored);
         const vault = await decryptVault(encryptedStore, oldPassword);
-        await saveVault(vault.credentials, vault.clockifyApiKey, newPassword);
+        await saveVault(
+          vault.credentials,
+          { clockifyApiKey: vault.clockifyApiKey, tooruApiKey: vault.tooruApiKey },
+          newPassword
+        );
 
         setMasterPassword(newPassword);
         return true;
@@ -236,6 +278,7 @@ export function useCredentialStore(): [
       updateCredential,
       deleteCredential,
       setClockifyApiKey,
+      setTooruApiKey,
       changePassword,
     },
   ];

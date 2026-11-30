@@ -5,10 +5,12 @@ import { Modal } from "./Modal";
 interface CredentialModalProps {
   credentials: JiraCredential[];
   clockifyApiKey: string | null;
+  tooruApiKey: string | null;
   onAdd: (credential: Omit<JiraCredential, "id">) => Promise<void>;
   onUpdate: (credential: JiraCredential) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   onSaveClockifyApiKey: (key: string) => Promise<void>;
+  onSaveTooruApiKey: (key: string) => Promise<void>;
   onClose: () => void;
   onLock: () => void;
 }
@@ -44,10 +46,12 @@ const emptyForm: CredentialFormData = {
 export const CredentialModal: FC<CredentialModalProps> = ({
   credentials,
   clockifyApiKey,
+  tooruApiKey,
   onAdd,
   onUpdate,
   onDelete,
   onSaveClockifyApiKey,
+  onSaveTooruApiKey,
   onClose,
   onLock,
 }) => {
@@ -59,6 +63,9 @@ export const CredentialModal: FC<CredentialModalProps> = ({
   const [clockifyKeyInput, setClockifyKeyInput] = useState("");
   const [savingClockify, setSavingClockify] = useState(false);
   const [clockifySaved, setClockifySaved] = useState(false);
+  const [tooruKeyInput, setTooruKeyInput] = useState("");
+  const [savingTooru, setSavingTooru] = useState(false);
+  const [tooruSaved, setTooruSaved] = useState(false);
 
   const handleSaveClockify = async () => {
     setSavingClockify(true);
@@ -69,6 +76,18 @@ export const CredentialModal: FC<CredentialModalProps> = ({
       setClockifySaved(true);
     } finally {
       setSavingClockify(false);
+    }
+  };
+
+  const handleSaveTooru = async () => {
+    setSavingTooru(true);
+    setTooruSaved(false);
+    try {
+      await onSaveTooruApiKey(tooruKeyInput);
+      setTooruKeyInput("");
+      setTooruSaved(true);
+    } finally {
+      setSavingTooru(false);
     }
   };
 
@@ -416,6 +435,39 @@ export const CredentialModal: FC<CredentialModalProps> = ({
           {clockifySaved
             ? "Clockify API key saved."
             : "Used to pull time entries. Clockify → Preferences → Advanced → API."}
+        </p>
+      </div>
+
+      {/* Tooru key */}
+      <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-2)] p-3">
+        <label className="label flex items-center gap-2" htmlFor="tooru-key">
+          Tooru API key
+          {tooruApiKey && <span className="badge badge-success">saved</span>}
+        </label>
+        <div className="flex gap-2">
+          <input
+            id="tooru-key"
+            type="password"
+            value={tooruKeyInput}
+            onChange={(e) => {
+              setTooruKeyInput(e.target.value);
+              setTooruSaved(false);
+            }}
+            className="control min-w-0 flex-1"
+            placeholder={tooruApiKey ? "•••••••• (enter to replace)" : "Paste Tooru API key"}
+          />
+          <button
+            onClick={handleSaveTooru}
+            disabled={savingTooru || !tooruKeyInput.trim()}
+            className="btn btn-primary"
+          >
+            {savingTooru ? "…" : "Save"}
+          </button>
+        </div>
+        <p className="mt-1.5 text-xs text-[var(--text-faint)]">
+          {tooruSaved
+            ? "Tooru API key saved."
+            : "Used to export hours to Tooru (tooru.datanor.ee)."}
         </p>
       </div>
 

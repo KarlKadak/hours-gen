@@ -14,6 +14,7 @@ interface SummaryProps {
   setSelectedProject: (value: string) => void;
   onExportClick: () => void;
   onJiraExportClick: () => void;
+  onTooruExportClick: () => void;
   onConfigureTarget: () => void;
 }
 
@@ -160,6 +161,7 @@ export const Summary: FC<SummaryProps> = ({
   setSelectedProject,
   onExportClick,
   onJiraExportClick,
+  onTooruExportClick,
   onConfigureTarget,
 }) => {
   const targetHours = calculateTargetHours(
@@ -233,7 +235,7 @@ export const Summary: FC<SummaryProps> = ({
             ))}
           </select>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={onExportClick}
             disabled={!hasProjects}
@@ -252,6 +254,13 @@ export const Summary: FC<SummaryProps> = ({
             }
           >
             Export to Jira
+          </button>
+          <button
+            onClick={onTooruExportClick}
+            disabled={!hasProjects}
+            className="btn btn-primary flex-1"
+          >
+            Export to Tooru
           </button>
         </div>
       </div>

@@ -91,18 +91,49 @@ export interface EncryptedCredentialStore {
 }
 
 // The full decrypted contents of the master-password vault: Jira credentials
-// plus an optional Clockify API key used to pull time entries.
+// plus optional API keys for Clockify (pulling time entries) and Tooru
+// (exporting hours).
 export interface VaultData {
   credentials: JiraCredential[];
   clockifyApiKey?: string;
+  tooruApiKey?: string;
 }
+
+export type ExportStatus =
+  | "pending"
+  | "in_progress"
+  | "created"
+  | "updated"
+  | "skipped"
+  | "error";
 
 export interface JiraExportEntry {
   date: string;
   issueKey: string;
   hours: number;
   description: string;
-  status: "pending" | "in_progress" | "created" | "updated" | "skipped" | "error";
+  status: ExportStatus;
+  error?: string;
+}
+
+// Which Tooru project (and optionally phase) a source project's hours go to.
+// Keyed by the source project name as it appears in the loaded data.
+export interface TooruProjectMapping {
+  projectId: number;
+  phaseName: string;
+  lastExported: string; // ISO 8601 datetime
+}
+
+export interface TooruExportEntry {
+  sourceProject: string;
+  date: string; // DD/MM/YYYY, as shown in the tables
+  logDate: string; // YYYY-MM-DD, as Tooru wants it
+  projectId: number;
+  phaseName: string;
+  taskId: string | null;
+  description: string;
+  hours: number; // at most two decimals
+  status: ExportStatus;
   error?: string;
 }
 

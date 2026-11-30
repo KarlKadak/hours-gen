@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, FC, ChangeEvent } from "react";
-import { RoundMode, RoundInt, DisplayMode, ProjectExportData, ProjectData, TimeEntry, TargetHoursConfig, StoredProjectMapping, ProgressTargets } from "../types";
+import { RoundMode, RoundInt, DisplayMode, ProjectExportData, ProjectData, TimeEntry, TargetHoursConfig, StoredProjectMapping, ProgressTargets, TooruProjectMapping } from "../types";
 import { parseCSV } from "../utils/csv";
 import { groupAndMerge } from "../utils/data";
 import { fetchClockifyRows } from "../utils/clockify";
@@ -18,14 +18,16 @@ import { ExportModal } from "../components/ExportModal";
 import { PasswordModal } from "../components/PasswordModal";
 import { CredentialModal } from "../components/CredentialModal";
 import { JiraExportModal } from "../components/JiraExportModal";
+import { TooruExportModal } from "../components/TooruExportModal";
 import { TargetHoursModal } from "../components/TargetHoursModal";
 
 type ModalState =
   | { type: "none" }
   | { type: "csvExport" }
-  | { type: "password"; mode: "create" | "unlock"; nextModal?: "credentials" | "jiraExport" }
+  | { type: "password"; mode: "create" | "unlock"; nextModal?: "credentials" | "jiraExport" | "tooruExport" }
   | { type: "credentials" }
   | { type: "jiraExport" }
+  | { type: "tooruExport" }
   | { type: "targetHours" };
 
 function getDefaultTargetConfig(): TargetHoursConfig {
@@ -113,6 +115,10 @@ const CsvTablePage: FC = () => {
   );
   const [projectMappings, setProjectMappings] = useLocalStorage<Record<string, StoredProjectMapping>>(
     "projectNameMappings",
+    {}
+  );
+  const [tooruMappings, setTooruMappings] = useLocalStorage<Record<string, TooruProjectMapping>>(
+    "tooruProjectMappings",
     {}
   );
   const [progressTargets, setProgressTargets] = useLocalStorage<ProgressTargets>(
@@ -283,6 +289,18 @@ const CsvTablePage: FC = () => {
     }
   };
 
+  const openTooruExportModal = () => {
+    if (!credentialState.isInitialized) return;
+
+    if (!credentialState.hasStore) {
+      setModal({ type: "password", mode: "create", nextModal: "tooruExport" });
+    } else if (!credentialState.isUnlocked) {
+      setModal({ type: "password", mode: "unlock", nextModal: "tooruExport" });
+    } else {
+      setModal({ type: "tooruExport" });
+    }
+  };
+
   const openCredentialsModal = () => {
     if (!credentialState.isInitialized) return;
 
@@ -323,6 +341,13 @@ const CsvTablePage: FC = () => {
       return Object.values(projects).flat();
     }
     return projects[selectedProject] || [];
+  };
+
+  const getProjectsForExport = (): Record<string, TimeEntry[]> => {
+    if (selectedProject === "all") {
+      return projects;
+    }
+    return { [selectedProject]: projects[selectedProject] || [] };
   };
 
   const getProjectNameForExport = (): string => {
@@ -388,6 +413,7 @@ const CsvTablePage: FC = () => {
           setSelectedProject={setSelectedProject}
           onExportClick={openExportModal}
           onJiraExportClick={openJiraExportModal}
+          onTooruExportClick={openTooruExportModal}
           onConfigureTarget={() => setModal({ type: "targetHours" })}
         />
       </div>
@@ -445,12 +471,14 @@ const CsvTablePage: FC = () => {
         <CredentialModal
           credentials={credentialState.credentials}
           clockifyApiKey={credentialState.clockifyApiKey}
+          tooruApiKey={credentialState.tooruApiKey}
           onAdd={async (cred) => {
             await credentialActions.addCredential(cred);
           }}
           onUpdate={credentialActions.updateCredential}
           onDelete={credentialActions.deleteCredential}
           onSaveClockifyApiKey={credentialActions.setClockifyApiKey}
+          onSaveTooruApiKey={credentialActions.setTooruApiKey}
           onClose={() => setModal({ type: "none" })}
           onLock={() => {
             credentialActions.lock();
@@ -464,6 +492,18 @@ const CsvTablePage: FC = () => {
           credentials={credentialState.credentials}
           entries={getEntriesForExport()}
           projectName={getProjectNameForExport()}
+          onClose={() => setModal({ type: "none" })}
+          onManageCredentials={openCredentialsModal}
+        />
+      )}
+
+      {modal.type === "tooruExport" && (
+        <TooruExportModal
+          apiKey={credentialState.tooruApiKey}
+          projects={getProjectsForExport()}
+          projectName={getProjectNameForExport()}
+          storedMappings={tooruMappings}
+          onSaveMappings={setTooruMappings}
           onClose={() => setModal({ type: "none" })}
           onManageCredentials={openCredentialsModal}
         />

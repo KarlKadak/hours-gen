@@ -6,4 +6,5 @@ export { ExportModal } from "./ExportModal";
 export { PasswordModal } from "./PasswordModal";
 export { CredentialModal } from "./CredentialModal";
 export { JiraExportModal } from "./JiraExportModal";
+export { TooruExportModal } from "./TooruExportModal";
 export { TargetHoursModal } from "./TargetHoursModal";
