@@ -133,7 +133,8 @@ function buildDescription(entry: TimeEntry, taskId: string | null): string {
 
 // One Tooru timelog per merged row. Rows are already merged per description
 // and date by groupAndMerge, so no further grouping is needed. Zero-hour rows
-// are dropped since Tooru rejects them.
+// are dropped since Tooru rejects them. Projects without a mapping, or mapped
+// to nothing on purpose, are left out.
 export function prepareTooruEntries(
   projects: Record<string, TimeEntry[]>,
   mappings: Record<string, TooruProjectMapping>
@@ -142,7 +143,8 @@ export function prepareTooruEntries(
 
   for (const [sourceProject, entries] of Object.entries(projects)) {
     const mapping = mappings[sourceProject];
-    if (!mapping) continue;
+    if (!mapping || mapping.projectId === null) continue;
+    const projectId = mapping.projectId;
 
     for (const entry of entries) {
       const hours = roundHours(entry["Duration (decimal)"] as number);
@@ -155,7 +157,7 @@ export function prepareTooruEntries(
         sourceProject,
         date,
         logDate: toISODate(date),
-        projectId: mapping.projectId,
+        projectId,
         phaseName: mapping.phaseName,
         taskId,
         description: buildDescription(entry, taskId),

@@ -117,9 +117,10 @@ export interface JiraExportEntry {
 }
 
 // Which Tooru project (and optionally phase) a source project's hours go to.
-// Keyed by the source project name as it appears in the loaded data.
+// Keyed by the source project name as it appears in the loaded data. A null
+// projectId means the project is deliberately left out of Tooru exports.
 export interface TooruProjectMapping {
-  projectId: number;
+  projectId: number | null;
   phaseName: string;
   lastExported: string; // ISO 8601 datetime
 }

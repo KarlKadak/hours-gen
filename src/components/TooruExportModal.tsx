@@ -32,10 +32,22 @@ interface TooruExportModalProps {
 }
 
 // Draft of the per-source-project choice before export starts. projectId 0
-// means nothing picked yet.
+// means nothing picked yet, null means "do not export this project".
 interface MappingDraft {
-  projectId: number;
+  projectId: number | null;
   phaseName: string;
+}
+
+const SKIP_VALUE = "skip";
+
+function draftSelectValue(draft: MappingDraft): string {
+  if (draft.projectId === null) return SKIP_VALUE;
+  return String(draft.projectId);
+}
+
+function parseSelectValue(value: string): number | null {
+  if (value === SKIP_VALUE) return null;
+  return Number(value);
 }
 
 export const TooruExportModal: FC<TooruExportModalProps> = ({
@@ -54,7 +66,7 @@ export const TooruExportModal: FC<TooruExportModalProps> = ({
     for (const source of Object.keys(projects)) {
       const stored = storedMappings[source];
       initial[source] = {
-        projectId: stored?.projectId ?? 0,
+        projectId: stored ? stored.projectId : 0,
         phaseName: stored?.phaseName ?? "",
       };
     }
@@ -94,7 +106,7 @@ export const TooruExportModal: FC<TooruExportModalProps> = ({
       const next = { ...prev };
       let changed = false;
       for (const [source, draft] of Object.entries(prev)) {
-        if (draft.projectId === 0) continue;
+        if (draft.projectId === 0 || draft.projectId === null) continue;
         const project = tooruProjects.find((p) => p.id === draft.projectId);
         if (!project || project.isJiraOnly) {
           next[source] = { projectId: 0, phaseName: "" };
@@ -122,7 +134,7 @@ export const TooruExportModal: FC<TooruExportModalProps> = ({
   const mappingsForExport = useMemo(() => {
     const result: Record<string, TooruProjectMapping> = {};
     for (const [source, draft] of Object.entries(drafts)) {
-      if (draft.projectId > 0) {
+      if (draft.projectId !== 0) {
         result[source] = {
           projectId: draft.projectId,
           phaseName: draft.phaseName,
@@ -133,16 +145,16 @@ export const TooruExportModal: FC<TooruExportModalProps> = ({
     return result;
   }, [drafts, storedMappings]);
 
-  const allMapped = Object.keys(projects).every(
-    (s) => (drafts[s]?.projectId ?? 0) > 0
+  // Every project needs a decision: a Tooru project or an explicit skip
+  const allDecided = Object.keys(projects).every(
+    (s) => drafts[s] !== undefined && drafts[s].projectId !== 0
   );
+  const skippedCount = Object.values(drafts).filter((d) => d.projectId === null).length;
   const plannedRows = useMemo(
     () => prepareTooruEntries(projects, mappingsForExport),
     [projects, mappingsForExport]
   );
-  const totalHours = Object.values(projects)
-    .flat()
-    .reduce((sum, e) => sum + (e["Duration (decimal)"] as number), 0);
+  const totalHours = plannedRows.reduce((sum, r) => sum + r.hours, 0);
 
   const runExport = async () => {
     if (!apiKey) return;
@@ -314,12 +326,21 @@ export const TooruExportModal: FC<TooruExportModalProps> = ({
                 Export <b className="text-[var(--text)]">{plannedRows.length}</b> entries
                 ({totalHours.toFixed(2)} hours) to Tooru. Rows already in Tooru with the
                 same task and text are updated or skipped.
+                {skippedCount > 0 && (
+                  <span className="text-[var(--warning)]">
+                    {" "}
+                    {skippedCount} project{skippedCount === 1 ? "" : "s"} marked as not exported.
+                  </span>
+                )}
               </p>
 
               <div className="space-y-3">
                 {Object.keys(projects).map((source) => {
                   const draft = drafts[source];
-                  const selected = tooruProjects.find((p) => p.id === draft.projectId);
+                  const selected =
+                    draft.projectId === null
+                      ? undefined
+                      : tooruProjects.find((p) => p.id === draft.projectId);
                   return (
                     <div
                       key={source}
@@ -335,16 +356,20 @@ export const TooruExportModal: FC<TooruExportModalProps> = ({
                           </label>
                           <select
                             id={`tooru-project-${source}`}
-                            value={draft.projectId}
+                            value={draftSelectValue(draft)}
                             onChange={(e) =>
                               setDrafts((prev) => ({
                                 ...prev,
-                                [source]: { projectId: Number(e.target.value), phaseName: "" },
+                                [source]: {
+                                  projectId: parseSelectValue(e.target.value),
+                                  phaseName: "",
+                                },
                               }))
                             }
                             className="control w-full"
                           >
-                            <option value={0}>Select a project…</option>
+                            <option value="0">Select a project…</option>
+                            <option value={SKIP_VALUE}>Not exported to Tooru</option>
                             {projectsByClient.map((group) => (
                               <optgroup key={group.name} label={group.name}>
                                 {group.projects.map((p) => (
@@ -400,7 +425,7 @@ export const TooruExportModal: FC<TooruExportModalProps> = ({
               </button>
               <button
                 onClick={runExport}
-                disabled={!apiKey || !tooruProjects || !allMapped || plannedRows.length === 0}
+                disabled={!apiKey || !tooruProjects || !allDecided || plannedRows.length === 0}
                 className="btn btn-primary"
               >
                 Start export
