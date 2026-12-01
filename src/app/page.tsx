@@ -44,6 +44,7 @@ function getDefaultTargetConfig(): TargetHoursConfig {
     shortenedDates: [],
     vacationDates: [],
     idleDates: [],
+    idleCredit: 1,
     month,
     year,
   };
@@ -65,6 +66,7 @@ const isTargetHoursConfig = (value: unknown): value is TargetHoursConfig => {
   if (!Array.isArray(v.shortenedDates)) v.shortenedDates = [];
   if (!Array.isArray(v.vacationDates)) v.vacationDates = [];
   if (!Array.isArray(v.idleDates)) v.idleDates = [];
+  if (typeof v.idleCredit !== "number") v.idleCredit = 1;
   return true;
 };
 
@@ -140,8 +142,12 @@ const CsvTablePage: FC = () => {
       const updatedMap = { ...configByMonth, [oldKey]: activeConfig };
       const saved = updatedMap[newKey];
       if (saved) {
-        // Configs saved before idle days existed have no idleDates.
-        setActiveConfig({ ...saved, idleDates: saved.idleDates ?? [] });
+        // Configs saved before idle days existed lack these fields.
+        setActiveConfig({
+          ...saved,
+          idleDates: saved.idleDates ?? [],
+          idleCredit: saved.idleCredit ?? 1,
+        });
       } else {
         const defaultConfig: TargetHoursConfig = {
           workingDays: getWorkingDaysInMonth(config.year, config.month),
@@ -153,6 +159,7 @@ const CsvTablePage: FC = () => {
           shortenedDates: [],
           vacationDates: [],
           idleDates: [],
+          idleCredit: activeConfig.idleCredit,
           month: config.month,
           year: config.year,
         };

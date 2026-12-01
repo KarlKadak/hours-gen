@@ -224,10 +224,10 @@ export const Summary: FC<SummaryProps> = ({
           />
           {targetConfig.idleDates.length > 0 && (
             <p className="text-xs text-[var(--text-faint)]">
-              Includes <span className="num">{counted.idleCredit.toFixed(1)}h</span> credited for{" "}
+              Includes <span className="num">{counted.idleHours.toFixed(1)}h</span> for{" "}
               {targetConfig.idleDates.length} idle{" "}
-              {targetConfig.idleDates.length === 1 ? "day" : "days"}. Hours logged on those days
-              are not added on top.
+              {targetConfig.idleDates.length === 1 ? "day" : "days"}. Each counts as its credit
+              or as the hours logged on it, whichever is more.
             </p>
           )}
         </div>

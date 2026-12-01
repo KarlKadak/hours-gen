@@ -87,31 +87,39 @@ export function getDayTargetHours(
   return 8 * config.workload;
 }
 
-// Hours that count towards the target. An idle day is worth exactly one full
-// day: anything logged on it is left out and the day's hours are credited
-// instead. With throughDay set, idle days after that day of the month are not
-// credited yet.
+export function getIdleDayCredit(config: TargetHoursConfig): number {
+  return 8 * config.workload * config.idleCredit;
+}
+
+// Hours that count towards the target. An idle day counts as its credit or as
+// what was logged on it, whichever is more, so logged work is never added on
+// top of the credit. With throughDay set, idle days after that day of the
+// month are not credited yet.
 export function getCountedHours(
   entries: TimeEntry[],
   config: TargetHoursConfig,
   throughDay?: number
-): { hours: number; idleCredit: number } {
-  const idle = new Set(config.idleDates);
+): { hours: number; idleHours: number } {
+  const loggedOnIdle = new Map<string, number>(config.idleDates.map((d) => [d, 0]));
 
   let logged = 0;
   for (const entry of entries) {
+    const duration = entry["Duration (decimal)"] || 0;
     // Entry dates are DD/MM/YYYY.
     const [day, month, year] = String(entry["Start Date"] ?? "").split("/").map(Number);
-    if (idle.has(formatDateISO(year, month, day))) continue;
-    logged += entry["Duration (decimal)"] || 0;
+    const dateStr = formatDateISO(year, month, day);
+    const onIdle = loggedOnIdle.get(dateStr);
+    if (onIdle !== undefined) loggedOnIdle.set(dateStr, onIdle + duration);
+    else logged += duration;
   }
 
-  let idleCredit = 0;
-  for (const dateStr of idle) {
+  const credit = getIdleDayCredit(config);
+  let idleHours = 0;
+  for (const [dateStr, onIdle] of loggedOnIdle) {
     const day = Number(dateStr.slice(8, 10));
-    if (throughDay !== undefined && day > throughDay) continue;
-    idleCredit += 8 * config.workload;
+    const reached = throughDay === undefined || day <= throughDay;
+    idleHours += reached ? Math.max(onIdle, credit) : onIdle;
   }
 
-  return { hours: logged + idleCredit, idleCredit };
+  return { hours: logged + idleHours, idleHours };
 }

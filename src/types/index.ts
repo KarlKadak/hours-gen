@@ -20,9 +20,10 @@ export interface TargetHoursConfig {
   holidayDates: string[];    // "YYYY-MM-DD"
   shortenedDates: string[];  // "YYYY-MM-DD"
   vacationDates: string[];   // "YYYY-MM-DD"
-  // Days with no work available. They stay in the target and count as fully
-  // worked, whatever was actually logged on them.
+  // Days with no work available. They stay in the target and count as worked
+  // for idleCredit of a full day, or for what was logged if that is more.
   idleDates: string[];       // "YYYY-MM-DD"
+  idleCredit: number; // 0-1, share of a full day an idle day is credited as
   month: number; // 1-12
   year: number;
 }

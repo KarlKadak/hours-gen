@@ -8,6 +8,7 @@ import {
   calculateTargetHours,
   isWeekday,
   formatDateISO,
+  getIdleDayCredit,
 } from "../utils/holidays";
 
 interface TargetHoursModalProps {
@@ -203,7 +204,7 @@ export const TargetHoursModal: FC<TargetHoursModalProps> = ({
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label className="label">Total working days</label>
             <input
@@ -234,6 +235,26 @@ export const TargetHoursModal: FC<TargetHoursModalProps> = ({
               />
               <span className="text-sm text-[var(--text-muted)]">
                 % ({(config.workload * 8).toFixed(1)}h/day)
+              </span>
+            </div>
+          </div>
+          <div>
+            <label className="label">Idle day credit</label>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min="0"
+                max="100"
+                step="1"
+                value={Math.round(config.idleCredit * 100)}
+                onChange={(e) => {
+                  const pct = Math.min(100, Math.max(0, parseInt(e.target.value) || 0));
+                  setConfig({ ...config, idleCredit: pct / 100 });
+                }}
+                className="control w-20"
+              />
+              <span className="text-sm text-[var(--text-muted)]">
+                % ({getIdleDayCredit(config).toFixed(1)}h/day)
               </span>
             </div>
           </div>
@@ -278,8 +299,8 @@ export const TargetHoursModal: FC<TargetHoursModalProps> = ({
             Click a weekday to cycle: normal → vacation → holiday → shortened → idle
           </p>
           <p className="mt-1 text-xs text-[var(--text-faint)]">
-            An idle day stays in the target and counts as a full day worked. Hours logged on it
-            are not added on top.
+            An idle day stays in the target and counts as the idle day credit, or as the hours
+            logged on it if that is more.
           </p>
         </div>
 
@@ -303,8 +324,11 @@ export const TargetHoursModal: FC<TargetHoursModalProps> = ({
           {config.idleDates.length > 0 && (
             <span>
               {" "}
-              (<span className="num">{(config.idleDates.length * 8 * config.workload).toFixed(1)}h</span>{" "}
-              of it filled by idle days)
+              (idle days fill at least{" "}
+              <span className="num">
+                {(config.idleDates.length * getIdleDayCredit(config)).toFixed(1)}h
+              </span>{" "}
+              of it)
             </span>
           )}
         </div>
