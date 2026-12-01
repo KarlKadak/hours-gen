@@ -1,10 +1,9 @@
-import { FC, PointerEvent, useRef } from "react";
+import { FC, PointerEvent, useMemo, useRef } from "react";
 import { TargetHoursConfig, ProjectData, DisplayMode, ProgressTargets } from "../types";
 import { formatDuration } from "../utils/duration";
-import { calculateTargetHours, getDayTargetHours, formatDateISO } from "../utils/holidays";
+import { calculateTargetHours, getCountedHours, getDayTargetHours, formatDateISO } from "../utils/holidays";
 
 interface SummaryProps {
-  totalHours: number;
   displayMode: DisplayMode;
   targetConfig: TargetHoursConfig;
   progressTargets: ProgressTargets;
@@ -151,7 +150,6 @@ const ProgressRow: FC<ProgressRowProps> = ({
 };
 
 export const Summary: FC<SummaryProps> = ({
-  totalHours,
   displayMode,
   targetConfig,
   progressTargets,
@@ -173,6 +171,20 @@ export const Summary: FC<SummaryProps> = ({
   );
 
   const rollingTarget = getRollingTargetHours(targetConfig);
+
+  // Idle days later in the current month are not behind us yet, so the
+  // to-date bar leaves their credit out.
+  const now = new Date();
+  const isCurrentMonth =
+    now.getFullYear() === targetConfig.year && now.getMonth() + 1 === targetConfig.month;
+  const today = now.getDate();
+  const entries = useMemo(() => Object.values(projects).flat(), [projects]);
+  const counted = getCountedHours(entries, targetConfig);
+  const countedToDate = getCountedHours(
+    entries,
+    targetConfig,
+    isCurrentMonth ? today : undefined
+  );
   const hasProjects = Object.keys(projects).length > 0;
 
   return (
@@ -195,7 +207,7 @@ export const Summary: FC<SummaryProps> = ({
         <div className="mt-4 space-y-3">
           <ProgressRow
             label="Completion"
-            value={totalHours}
+            value={counted.hours}
             target={targetHours}
             displayMode={displayMode}
             targetPct={progressTargets.completion}
@@ -203,13 +215,21 @@ export const Summary: FC<SummaryProps> = ({
           />
           <ProgressRow
             label="On track (to date)"
-            value={totalHours}
+            value={countedToDate.hours}
             target={rollingTarget}
             displayMode={displayMode}
             behindTone
             targetPct={progressTargets.onTrack}
             onTargetChange={(pct) => setProgressTargets({ ...progressTargets, onTrack: pct })}
           />
+          {targetConfig.idleDates.length > 0 && (
+            <p className="text-xs text-[var(--text-faint)]">
+              Includes <span className="num">{counted.idleCredit.toFixed(1)}h</span> credited for{" "}
+              {targetConfig.idleDates.length} idle{" "}
+              {targetConfig.idleDates.length === 1 ? "day" : "days"}. Hours logged on those days
+              are not added on top.
+            </p>
+          )}
         </div>
       )}
 

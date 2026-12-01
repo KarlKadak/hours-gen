@@ -23,14 +23,15 @@ const MONTHS = [
 
 const DAY_HEADERS = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
 
-type DayState = "normal" | "vacation" | "holiday" | "shortened";
-const CYCLE: DayState[] = ["normal", "vacation", "holiday", "shortened"];
+type DayState = "normal" | "vacation" | "holiday" | "shortened" | "idle";
+const CYCLE: DayState[] = ["normal", "vacation", "holiday", "shortened", "idle"];
 
 const LEGEND: { label: string; className: string }[] = [
   { label: "Normal", className: "bg-[var(--surface-2)] border border-[var(--border)]" },
   { label: "Holiday", className: "bg-rose-600" },
   { label: "Shortened", className: "bg-amber-500" },
   { label: "Vacation", className: "bg-indigo-500" },
+  { label: "Idle (no work available)", className: "bg-teal-600" },
   { label: "Weekend", className: "bg-[var(--surface)] border border-[var(--border)]" },
 ];
 
@@ -69,6 +70,7 @@ export const TargetHoursModal: FC<TargetHoursModalProps> = ({
       const newShortenedDates = result.shortenedDates;
       const allSpecial = new Set([...newHolidayDates, ...newShortenedDates]);
       const cleanedVacation = config.vacationDates.filter((d) => !allSpecial.has(d));
+      const cleanedIdle = config.idleDates.filter((d) => !allSpecial.has(d));
       setConfig({
         ...config,
         workingDays,
@@ -78,6 +80,7 @@ export const TargetHoursModal: FC<TargetHoursModalProps> = ({
         shortenedDays: newShortenedDates.length,
         vacationDates: cleanedVacation,
         vacationDays: cleanedVacation.length,
+        idleDates: cleanedIdle,
       });
     } catch (e) {
       setFetchError(e instanceof Error ? e.message : "Failed to fetch holidays");
@@ -106,11 +109,13 @@ export const TargetHoursModal: FC<TargetHoursModalProps> = ({
   const holidaySet = useMemo(() => new Set(config.holidayDates), [config.holidayDates]);
   const shortenedSet = useMemo(() => new Set(config.shortenedDates), [config.shortenedDates]);
   const vacationSet = useMemo(() => new Set(config.vacationDates), [config.vacationDates]);
+  const idleSet = useMemo(() => new Set(config.idleDates), [config.idleDates]);
 
   const getDayState = (dateStr: string): DayState => {
     if (holidaySet.has(dateStr)) return "holiday";
     if (shortenedSet.has(dateStr)) return "shortened";
     if (vacationSet.has(dateStr)) return "vacation";
+    if (idleSet.has(dateStr)) return "idle";
     return "normal";
   };
 
@@ -126,10 +131,12 @@ export const TargetHoursModal: FC<TargetHoursModalProps> = ({
     const newHolidays = config.holidayDates.filter((d) => d !== dateStr);
     const newShortened = config.shortenedDates.filter((d) => d !== dateStr);
     const newVacation = config.vacationDates.filter((d) => d !== dateStr);
+    const newIdle = config.idleDates.filter((d) => d !== dateStr);
 
     if (next === "holiday") newHolidays.push(dateStr);
     else if (next === "shortened") newShortened.push(dateStr);
     else if (next === "vacation") newVacation.push(dateStr);
+    else if (next === "idle") newIdle.push(dateStr);
 
     setConfig({
       ...config,
@@ -139,6 +146,7 @@ export const TargetHoursModal: FC<TargetHoursModalProps> = ({
       shortenedDays: newShortened.length,
       vacationDates: newVacation,
       vacationDays: newVacation.length,
+      idleDates: newIdle,
     });
   };
 
@@ -157,6 +165,7 @@ export const TargetHoursModal: FC<TargetHoursModalProps> = ({
         case "holiday": bg = "bg-rose-600 text-white cursor-pointer hover:bg-rose-500"; break;
         case "shortened": bg = "bg-amber-500 text-black cursor-pointer hover:bg-amber-400"; break;
         case "vacation": bg = "bg-indigo-500 text-white cursor-pointer hover:bg-indigo-400"; break;
+        case "idle": bg = "bg-teal-600 text-white cursor-pointer hover:bg-teal-500"; break;
         default: bg = "bg-[var(--surface-2)] text-[var(--text-muted)] cursor-pointer hover:bg-[var(--surface-3)]"; break;
       }
     }
@@ -266,7 +275,11 @@ export const TargetHoursModal: FC<TargetHoursModalProps> = ({
             ))}
           </div>
           <p className="mt-1.5 text-xs text-[var(--text-faint)]">
-            Click a weekday to cycle: normal → vacation → holiday → shortened
+            Click a weekday to cycle: normal → vacation → holiday → shortened → idle
+          </p>
+          <p className="mt-1 text-xs text-[var(--text-faint)]">
+            An idle day stays in the target and counts as a full day worked. Hours logged on it
+            are not added on top.
           </p>
         </div>
 
@@ -287,6 +300,13 @@ export const TargetHoursModal: FC<TargetHoursModalProps> = ({
             {(config.workload * 3).toFixed(1)}
           </span>{" "}
           = <b className="num text-[var(--text)]">{targetHours.toFixed(1)}h</b>
+          {config.idleDates.length > 0 && (
+            <span>
+              {" "}
+              (<span className="num">{(config.idleDates.length * 8 * config.workload).toFixed(1)}h</span>{" "}
+              of it filled by idle days)
+            </span>
+          )}
         </div>
       </div>
     </Modal>

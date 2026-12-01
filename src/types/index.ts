@@ -20,6 +20,9 @@ export interface TargetHoursConfig {
   holidayDates: string[];    // "YYYY-MM-DD"
   shortenedDates: string[];  // "YYYY-MM-DD"
   vacationDates: string[];   // "YYYY-MM-DD"
+  // Days with no work available. They stay in the target and count as fully
+  // worked, whatever was actually logged on them.
+  idleDates: string[];       // "YYYY-MM-DD"
   month: number; // 1-12
   year: number;
 }

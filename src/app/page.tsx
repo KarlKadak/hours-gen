@@ -43,6 +43,7 @@ function getDefaultTargetConfig(): TargetHoursConfig {
     holidayDates: [],
     shortenedDates: [],
     vacationDates: [],
+    idleDates: [],
     month,
     year,
   };
@@ -63,6 +64,7 @@ const isTargetHoursConfig = (value: unknown): value is TargetHoursConfig => {
   if (!Array.isArray(v.holidayDates)) v.holidayDates = [];
   if (!Array.isArray(v.shortenedDates)) v.shortenedDates = [];
   if (!Array.isArray(v.vacationDates)) v.vacationDates = [];
+  if (!Array.isArray(v.idleDates)) v.idleDates = [];
   return true;
 };
 
@@ -138,7 +140,8 @@ const CsvTablePage: FC = () => {
       const updatedMap = { ...configByMonth, [oldKey]: activeConfig };
       const saved = updatedMap[newKey];
       if (saved) {
-        setActiveConfig(saved);
+        // Configs saved before idle days existed have no idleDates.
+        setActiveConfig({ ...saved, idleDates: saved.idleDates ?? [] });
       } else {
         const defaultConfig: TargetHoursConfig = {
           workingDays: getWorkingDaysInMonth(config.year, config.month),
@@ -149,6 +152,7 @@ const CsvTablePage: FC = () => {
           holidayDates: [],
           shortenedDates: [],
           vacationDates: [],
+          idleDates: [],
           month: config.month,
           year: config.year,
         };
@@ -403,7 +407,6 @@ const CsvTablePage: FC = () => {
         />
 
         <Summary
-          totalHours={totalHours}
           displayMode={displayMode}
           targetConfig={targetConfig}
           progressTargets={progressTargets}
